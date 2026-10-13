@@ -811,6 +811,18 @@ export class ViewerPageComponent implements OnDestroy {
     return !!this.route.snapshot.paramMap.get('token') && !!item.hasClaimableSample;
   }
 
+  sampleExpiryLabel(item: StepsItem): string | null {
+    if (!item.sampleClaimExpiresUtc) return null;
+    const date = new Date(item.sampleClaimExpiresUtc);
+    if (Number.isNaN(date.getTime())) return null;
+    const day = date.getUTCDate();
+    const suffix = day % 100 >= 11 && day % 100 <= 13
+      ? 'th'
+      : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[day % 10] ?? 'th';
+    const month = date.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
+    return `${day}${suffix} ${month} ${date.getUTCFullYear()}`;
+  }
+
   claimSample(item: StepsItem): void {
     const token = this.route.snapshot.paramMap.get('token');
     if (!token || this.claimBusy) return;

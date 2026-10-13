@@ -10,587 +10,614 @@
         <button mat-button type="button" (click)="goBack()">Back</button>
       </div>
     } @else if (view.item; as item) {
-    <div
-      class="viewer"
-      [class.viewer--video-off]="hasVideo(item) && (showVideo$ | async) === false"
-      [class.viewer--complete]="(showVideoPane$ | async) === false"
-    >
-      @if (isSample(item)) {
-        <section class="viewer__claim" aria-labelledby="claim-title">
-          <div>
-            <p class="viewer__claim-eyebrow">Creator sample</p>
-            <h1 id="claim-title">Claim this GODU</h1>
-            <p>
-              Sign in, connect the TikTok account that posted this video, and we’ll verify it before
-              transferring the GODU to you.
-            </p>
-            @if (claimMessage) {
-              <p class="viewer__claim-message" role="status">
-                {{ claimMessage }}
-                @if (claimNeedsSupport) {
-                  <span>
-                    If the problem persists, contact
-                    <a href="mailto:connections@godu.it">connections@godu.it</a>.
-                  </span>
+      <div
+        class="viewer"
+        [class.viewer--video-off]="hasVideo(item) && (showVideo$ | async) === false"
+        [class.viewer--complete]="(showVideoPane$ | async) === false"
+      >
+        @if (isSample(item)) {
+          <section class="viewer__claim" aria-labelledby="claim-title">
+            <div>
+              <p class="viewer__claim-eyebrow">Creator sample</p>
+              <h1 id="claim-title">Claim this GODU</h1>
+              <p>
+                Sign in, connect the TikTok account that posted this video, and we’ll verify it
+                before transferring the GODU to you.
+                @if (sampleExpiryLabel(item); as expiry) {
+                  This link will expire on {{ expiry }} if it remains unclaimed.
                 }
               </p>
-            }
-          </div>
-          <button mat-flat-button color="primary" type="button" (click)="claimSample(item)" [disabled]="claimBusy">
-            {{ claimBusy ? 'Checking TikTok…' : 'Claim this GODU' }}
-          </button>
-        </section>
-      }
-      <mat-sidenav-container class="viewer__shell">
-        <mat-sidenav
-          #stepsListDrawer
-          id="viewer-steps-list-panel"
-          class="viewer__settings-drawer viewer__settings-drawer--start"
-          mode="over"
-          position="start"
-          [fixedInViewport]="true"
-          [autoFocus]="false"
-          (openedChange)="onStepsListOpenedChange($event)"
-        >
-          <div class="viewer__settings-drawer-inner">
-            <div class="viewer__settings-drawer-head">
-              <button
-                mat-icon-button
-                type="button"
-                class="viewer__settings-drawer-close"
-                (click)="closeStepsListPanel()"
-                aria-label="Close step list"
-              >
-                <mat-icon>close</mat-icon>
-              </button>
-              <h2>Steps</h2>
+              @if (claimMessage) {
+                <p class="viewer__claim-message" role="status">
+                  {{ claimMessage }}
+                  @if (claimNeedsSupport) {
+                    <span>
+                      If the problem persists, contact
+                      <a href="mailto:connections@godu.it">connections@godu.it</a>.
+                    </span>
+                  }
+                </p>
+              }
             </div>
-            <div class="viewer__settings-drawer-body viewer__steps-list-body">
-              <ol class="viewer__steps-list">
-                @for (step of activitySteps(item); track step.id; let i = $index) {
-                  <li class="viewer__steps-list-item">
-                    <div class="viewer__steps-list-head">
-                      <span class="viewer__steps-list-num">{{ i + 1 }}</span>
-                      <div class="viewer__steps-list-meta">
-                        <p class="viewer__steps-list-title">{{ stepTitle(step) }}</p>
-                        @if (step.durationSeconds) {
-                          <p class="viewer__steps-list-duration">{{ stepDurationLabel(step) }}</p>
-                        }
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              (click)="claimSample(item)"
+              [disabled]="claimBusy"
+            >
+              {{ claimBusy ? 'Checking TikTok…' : 'Claim this GODU' }}
+            </button>
+          </section>
+        }
+        <mat-sidenav-container class="viewer__shell">
+          <mat-sidenav
+            #stepsListDrawer
+            id="viewer-steps-list-panel"
+            class="viewer__settings-drawer viewer__settings-drawer--start"
+            mode="over"
+            position="start"
+            [fixedInViewport]="true"
+            [autoFocus]="false"
+            (openedChange)="onStepsListOpenedChange($event)"
+          >
+            <div class="viewer__settings-drawer-inner">
+              <div class="viewer__settings-drawer-head">
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="viewer__settings-drawer-close"
+                  (click)="closeStepsListPanel()"
+                  aria-label="Close step list"
+                >
+                  <mat-icon>close</mat-icon>
+                </button>
+                <h2>Steps</h2>
+              </div>
+              <div class="viewer__settings-drawer-body viewer__steps-list-body">
+                <ol class="viewer__steps-list">
+                  @for (step of activitySteps(item); track step.id; let i = $index) {
+                    <li class="viewer__steps-list-item">
+                      <div class="viewer__steps-list-head">
+                        <span class="viewer__steps-list-num">{{ i + 1 }}</span>
+                        <div class="viewer__steps-list-meta">
+                          <p class="viewer__steps-list-title">{{ stepTitle(step) }}</p>
+                          @if (step.durationSeconds) {
+                            <p class="viewer__steps-list-duration">{{ stepDurationLabel(step) }}</p>
+                          }
+                        </div>
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="viewer__steps-list-go"
+                          (click)="goToListedStep(i)"
+                          [attr.aria-label]="'Go to ' + stepTitle(step)"
+                        >
+                          <mat-icon>chevron_right</mat-icon>
+                        </button>
                       </div>
-                      <button
-                        mat-icon-button
-                        type="button"
-                        class="viewer__steps-list-go"
-                        (click)="goToListedStep(i)"
-                        [attr.aria-label]="'Go to ' + stepTitle(step)"
-                      >
-                        <mat-icon>chevron_right</mat-icon>
-                      </button>
-                    </div>
-                    @if (step.description) {
-                      <p class="viewer__steps-list-copy">{{ step.description }}</p>
-                    }
-                  </li>
-                }
-              </ol>
+                      @if (step.description) {
+                        <p class="viewer__steps-list-copy">{{ step.description }}</p>
+                      }
+                    </li>
+                  }
+                </ol>
+              </div>
             </div>
-          </div>
-        </mat-sidenav>
-        <mat-sidenav
-          #settingsDrawer
-          id="viewer-settings-panel"
-          class="viewer__settings-drawer"
-          mode="over"
-          position="end"
-          [fixedInViewport]="true"
-          [autoFocus]="false"
-          (openedChange)="onSettingsOpenedChange($event)"
-        >
-          <div class="viewer__settings-drawer-inner">
-            <div class="viewer__settings-drawer-head">
-              <button
-                mat-icon-button
-                type="button"
-                class="viewer__settings-drawer-close"
-                (click)="closeSettingsPanel()"
-                aria-label="Close settings"
-              >
-                <mat-icon>close</mat-icon>
-              </button>
-              <h2>Settings</h2>
-            </div>
+          </mat-sidenav>
+          <mat-sidenav
+            #settingsDrawer
+            id="viewer-settings-panel"
+            class="viewer__settings-drawer"
+            mode="over"
+            position="end"
+            [fixedInViewport]="true"
+            [autoFocus]="false"
+            (openedChange)="onSettingsOpenedChange($event)"
+          >
+            <div class="viewer__settings-drawer-inner">
+              <div class="viewer__settings-drawer-head">
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="viewer__settings-drawer-close"
+                  (click)="closeSettingsPanel()"
+                  aria-label="Close settings"
+                >
+                  <mat-icon>close</mat-icon>
+                </button>
+                <h2>Settings</h2>
+              </div>
 
-            @if (state$ | async; as state) {
-              <div class="viewer__settings-drawer-body">
-                <div class="viewer__settings-audio">
-                  <div class="viewer__settings-row">
-                    <span>Mute all</span>
-                    <mat-slide-toggle
-                      [checked]="state.userMuted"
-                      (change)="onMuteAllChange($event.checked)"
-                      aria-label="Mute all"
-                    />
-                  </div>
-                  <div class="viewer__settings-audio-children">
-                    @if (hasVideo(item)) {
+              @if (state$ | async; as state) {
+                <div class="viewer__settings-drawer-body">
+                  <div class="viewer__settings-audio">
+                    <div class="viewer__settings-row">
+                      <span>Mute all</span>
+                      <mat-slide-toggle
+                        [checked]="state.userMuted"
+                        (change)="onMuteAllChange($event.checked)"
+                        aria-label="Mute all"
+                      />
+                    </div>
+                    <div class="viewer__settings-audio-children">
+                      @if (hasVideo(item)) {
+                        <div
+                          class="viewer__settings-row"
+                          [class.viewer__settings-row--subdued]="state.userMuted"
+                        >
+                          <span>Original sound</span>
+                          <mat-slide-toggle
+                            [checked]="(clipAudio$ | async) ?? true"
+                            (change)="onClipAudioChange($event.checked)"
+                            aria-label="Original sound"
+                          />
+                        </div>
+                      }
                       <div
                         class="viewer__settings-row"
                         [class.viewer__settings-row--subdued]="state.userMuted"
                       >
-                        <span>Original sound</span>
+                        <span>Voice cues</span>
                         <mat-slide-toggle
-                          [checked]="(clipAudio$ | async) ?? true"
-                          (change)="onClipAudioChange($event.checked)"
-                          aria-label="Original sound"
+                          [checked]="(voiceCues$ | async) ?? false"
+                          (change)="onVoiceCuesChange($event.checked)"
+                          aria-label="Voice cues"
                         />
                       </div>
-                    }
-                    <div
-                      class="viewer__settings-row"
-                      [class.viewer__settings-row--subdued]="state.userMuted"
-                    >
-                      <span>Voice cues</span>
-                      <mat-slide-toggle
-                        [checked]="(voiceCues$ | async) ?? false"
-                        (change)="onVoiceCuesChange($event.checked)"
-                        aria-label="Voice cues"
-                      />
-                    </div>
-                    <div
-                      class="viewer__settings-row"
-                      [class.viewer__settings-row--subdued]="state.userMuted"
-                    >
-                      <span>Timing beeps</span>
-                      <mat-slide-toggle
-                        [checked]="(timingBeeps$ | async) ?? true"
-                        (change)="onTimingBeepsChange($event.checked)"
-                        aria-label="Timing beeps"
-                      />
-                    </div>
-                    @if (timingBeeps$ | async) {
                       <div
-                        class="viewer__settings-row viewer__settings-row--field"
+                        class="viewer__settings-row"
                         [class.viewer__settings-row--subdued]="state.userMuted"
                       >
-                        <span>Beep every</span>
-                        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                          <input
-                            matInput
-                            type="number"
-                            inputmode="numeric"
-                            [min]="timingBeepSecondsMin"
-                            [max]="timingBeepSecondsMax"
-                            [value]="timingBeepSecondsDisplay(item)"
-                            (change)="onTimingBeepSecondsChange($event)"
-                            aria-label="Beep every"
-                          />
-                          <span matSuffix>sec</span>
-                        </mat-form-field>
+                        <span>Timing beeps</span>
+                        <mat-slide-toggle
+                          [checked]="(timingBeeps$ | async) ?? true"
+                          (change)="onTimingBeepsChange($event.checked)"
+                          aria-label="Timing beeps"
+                        />
                       </div>
-                    }
+                      @if (timingBeeps$ | async) {
+                        <div
+                          class="viewer__settings-row viewer__settings-row--field"
+                          [class.viewer__settings-row--subdued]="state.userMuted"
+                        >
+                          <span>Beep every</span>
+                          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                            <input
+                              matInput
+                              type="number"
+                              inputmode="numeric"
+                              [min]="timingBeepSecondsMin"
+                              [max]="timingBeepSecondsMax"
+                              [value]="timingBeepSecondsDisplay(item)"
+                              (change)="onTimingBeepSecondsChange($event)"
+                              aria-label="Beep every"
+                            />
+                            <span matSuffix>sec</span>
+                          </mat-form-field>
+                        </div>
+                      }
+                    </div>
                   </div>
-                </div>
-                @if (hasVideo(item)) {
-                  <div class="viewer__settings-row">
-                    <span>Video</span>
-                    <mat-slide-toggle
-                      [checked]="(showVideo$ | async) ?? true"
-                      (change)="onShowVideoChange($event.checked)"
-                      aria-label="Video"
-                    />
-                  </div>
-                }
-                <div class="viewer__settings-row">
-                  <span>Left-handed</span>
-                  <mat-slide-toggle
-                    [checked]="(leftHanded$ | async) ?? false"
-                    (change)="onLeftHandedChange($event.checked)"
-                    aria-label="Left-handed"
-                  />
-                </div>
-                <div class="viewer__settings-row">
-                  <span>Loop all</span>
-                  <mat-slide-toggle
-                    [checked]="state.loopAll"
-                    (change)="onLoopAllChange($event.checked)"
-                    aria-label="Loop all"
-                  />
-                </div>
-                @if (state.iterationCount > 1) {
-                  <div class="viewer__settings-row">
-                    <span>Show iteration</span>
-                    <mat-slide-toggle
-                      [checked]="(showIteration$ | async) ?? true"
-                      (change)="onShowIterationChange($event.checked)"
-                      aria-label="Show iteration"
-                    />
-                  </div>
-                }
-                <app-save-godu-button [item]="item" appearance="row" />
-              </div>
-            }
-          </div>
-        </mat-sidenav>
-
-        <mat-sidenav-content class="viewer__main">
-      @if (state$ | async; as state) {
-        <header class="viewer__header">
-          <button mat-icon-button type="button" (click)="goBack()" aria-label="Back">
-            <mat-icon>arrow_back</mat-icon>
-          </button>
-          <div class="viewer__heading">
-            @if (goduCreatorPath(item); as profilePath) {
-              <a
-                class="viewer__creator viewer__creator--link"
-                [routerLink]="profilePath"
-                [attr.aria-label]="'Open ' + creatorLabel(item) + ' on GODU'"
-              >{{ creatorLabel(item) }}</a>
-            } @else if (item.creatorDisplayName) {
-              <p class="viewer__creator">{{ item.creatorDisplayName }}</p>
-            }
-            <h1 class="viewer__title">{{ item.title }}</h1>
-          </div>
-
-          @if (state.phase !== 'completed') {
-            <div class="viewer__chrome">
-              <button
-                mat-icon-button
-                type="button"
-                class="viewer__mute"
-                (click)="toggleMute()"
-                [attr.aria-label]="state.userMuted ? 'Unmute all' : 'Mute all'"
-              >
-                <mat-icon>{{ state.userMuted ? 'volume_off' : 'volume_up' }}</mat-icon>
-              </button>
-              <button
-                mat-icon-button
-                type="button"
-                class="viewer__share"
-                (click)="share(item)"
-                [attr.aria-label]="shareCopied ? 'Link copied' : 'Share'"
-              >
-                <mat-icon>{{ shareCopied ? 'check' : 'share' }}</mat-icon>
-              </button>
-              <button
-                mat-icon-button
-                type="button"
-                class="viewer__settings-btn"
-                [class.viewer__settings-btn--open]="settingsOpen"
-                (click)="toggleSettingsPanel()"
-                [attr.aria-expanded]="settingsOpen"
-                aria-controls="viewer-settings-panel"
-                aria-label="Playback settings"
-              >
-                <mat-icon>settings</mat-icon>
-              </button>
-            </div>
-          }
-        </header>
-      }
-
-      @if ((showVideoPane$ | async) !== false) {
-        @if (state$ | async; as videoState) {
-          @if (instructionCard(videoState); as card) {
-            <div class="viewer__card">
-              <app-instruction-card
-                [card]="card"
-                [remainingSeconds]="instructionCardPreview(videoState) ? null : videoState.remainingSeconds"
-                [preview]="instructionCardPreview(videoState)"
-              />
-            </div>
-          } @else if (showVideoHost(item, videoState)) {
-            <div
-              class="viewer__video"
-              [class.viewer__video--hidden]="(showVideo$ | async) === false"
-            >
-              <app-video-host
-                [provider]="item.video.provider"
-                [externalVideoId]="item.video.externalVideoId"
-                (playerReady)="onPlayerReady($event)"
-              />
-              @if ((showVideo$ | async) !== false && stillOverlay(videoState); as still) {
-                <div class="viewer__still-overlay">
-                  <app-instruction-card
-                    [card]="still"
-                    [remainingSeconds]="videoState.remainingSeconds"
-                    [overlay]="true"
-                  />
-                </div>
-              }
-              @if (videoState.clipHoldActive && videoState.selectedStep) {
-                <div class="viewer__clip-hold" aria-live="polite">
-                  <h2 class="viewer__clip-hold-title">{{ stepTitle(videoState.selectedStep) }}</h2>
-                  @if (videoState.selectedStep.description) {
-                    <p class="viewer__clip-hold-copy">{{ videoState.selectedStep.description }}</p>
-                  }
-                  <div class="viewer__clip-hold-actions">
-                    <button
-                      mat-stroked-button
-                      type="button"
-                      (click)="replayClip()"
-                      aria-label="Replay step"
-                    >
-                      <mat-icon>replay</mat-icon>
-                      Replay step
-                    </button>
-                    <button
-                      mat-flat-button
-                      color="primary"
-                      type="button"
-                      (click)="onHoldAdvance(videoState)"
-                    >
-                      {{ isFinalStep(videoState) ? 'End' : 'Next' }}
-                    </button>
-                  </div>
-                </div>
-              }
-            </div>
-
-            @if ((showVideo$ | async) === false) {
-              <div class="viewer__video-off" aria-live="polite">
-                <mat-icon>videocam_off</mat-icon>
-                <p>Video guidance off — timers and step text only.</p>
-              </div>
-            }
-          }
-        }
-      }
-
-      @if (hasVideo(item) && usesContinuousSoundtrack(item) && (showVideoPane$ | async) !== false) {
-        <div class="viewer__soundtrack" aria-hidden="true">
-          <app-video-host
-            [provider]="item.video.provider"
-            [externalVideoId]="item.video.externalVideoId"
-            (playerReady)="onSoundtrackReady($event)"
-          />
-        </div>
-      }
-
-      @if (state$ | async; as state) {
-        @if (state.phase === 'completed') {
-          <app-completion-panel
-            [stepsItem]="item"
-            [completedStep]="state.selectedStep"
-            [elapsedSeconds]="state.elapsedSeconds"
-            [relatedSteps]="(related$ | async) ?? []"
-            (replay)="replay()"
-            (home)="goBack()"
-          />
-        } @else {
-          <section class="viewer__controls">
-            @if (state.phase !== 'ready' && state.phase !== 'idle') {
-              <p class="viewer__step-count">
-                @if (state.selectedStep) {
-                  @if (isGap(state)) {
-                    Up next · Step {{ state.stepNumber }} of {{ state.stepCount }}
-                  } @else {
-                    Step {{ state.stepNumber }} of {{ state.stepCount }}
-                  }
-                  @if (iterationCaption(state); as caption) {
-                    <span class="viewer__iteration"> · {{ caption }}</span>
-                  }
-                  @if (state.continuousSoundtrackActive) {
-                    <span class="viewer__soundtrack-badge"> · Soundtrack</span>
-                  }
-                } @else {
-                  Loading step…
-                }
-              </p>
-            }
-
-            @if (
-              state.phase !== 'ready' &&
-              state.phase !== 'idle' &&
-              (!instructionCard(state) || instructionCardPreview(state)) &&
-              !stillOverlay(state)
-            ) {
-              <h2 class="viewer__step-title">
-                {{ stepTitle(state.selectedStep) }}
-              </h2>
-            }
-
-            @if (state.phase !== 'ready' && state.phase !== 'idle') {
-              @if (isGap(state) && state.gapMessage) {
-                <p class="viewer__gap-message">{{ state.gapMessage }}</p>
-              } @else if (state.selectedStep?.description) {
-                <div
-                  class="viewer__step-description"
-                  [class.viewer__step-description--marquee]="descriptionMarquee"
-                  #descriptionHost
-                >
-                  <div
-                    class="viewer__step-description-track"
-                    [class.viewer__step-description-track--marquee]="descriptionMarquee"
-                    [style.--marquee-duration]="descriptionMarqueeDuration"
-                  >
-                    <span class="viewer__step-description-text">{{
-                      state.selectedStep?.description
-                    }}</span>
-                    @if (descriptionMarquee) {
-                      <span class="viewer__step-description-text" aria-hidden="true">{{
-                        state.selectedStep?.description
-                      }}</span>
-                    }
-                  </div>
-                </div>
-              }
-            }
-
-            <ng-template #timerBlock>
-              @if (isGap(state)) {
-                <p class="viewer__gap-countdown" aria-live="polite">
-                  Get ready to go{{ state.startGapActive ? '' : ' again' }} in
-                  {{ gapCountdown(state.remainingSeconds) }}
-                </p>
-              } @else if (!state.clipHoldActive && !instructionCard(state) && !stillOverlay(state)) {
-                @if (state.isTimedStep) {
-                  <div
-                    class="viewer__timer-dial"
-                    role="progressbar"
-                    [style.--ring-offset]="timerRingOffset(state)"
-                    [attr.aria-valuemin]="0"
-                    [attr.aria-valuemax]="100"
-                    [attr.aria-valuenow]="timerProgress(state)"
-                    [attr.aria-label]="formatRemaining(state.remainingSeconds) + ' remaining'"
-                  >
-                    <svg class="viewer__timer-ring" viewBox="0 0 100 100" aria-hidden="true">
-                      <circle class="viewer__timer-ring-track" cx="50" cy="50" r="42" />
-                      <circle
-                        class="viewer__timer-ring-value"
-                        cx="50"
-                        cy="50"
-                        r="42"
-                        pathLength="100"
+                  @if (hasVideo(item)) {
+                    <div class="viewer__settings-row">
+                      <span>Video</span>
+                      <mat-slide-toggle
+                        [checked]="(showVideo$ | async) ?? true"
+                        (change)="onShowVideoChange($event.checked)"
+                        aria-label="Video"
                       />
-                    </svg>
-                    <p class="viewer__timer">{{ formatRemaining(state.remainingSeconds) }}</p>
+                    </div>
+                  }
+                  <div class="viewer__settings-row">
+                    <span>Left-handed</span>
+                    <mat-slide-toggle
+                      [checked]="(leftHanded$ | async) ?? false"
+                      (change)="onLeftHandedChange($event.checked)"
+                      aria-label="Left-handed"
+                    />
                   </div>
-                } @else {
-                  <p class="viewer__timer viewer__timer--untimed">
-                    {{ formatRemaining(state.remainingSeconds) }}
-                  </p>
-                }
-              }
-            </ng-template>
-
-            @if (state.phase === 'ready' || state.phase === 'idle') {
-              <ng-container *ngTemplateOutlet="timerBlock" />
-              <div class="viewer__start">
-                <div class="viewer__start-row" role="group" aria-label="Start playback">
-                  <button
-                    mat-flat-button
-                    color="primary"
-                    type="button"
-                    class="viewer__start-button"
-                    (click)="start()"
-                    [disabled]="!state.selectedStep"
-                  >
-                    <mat-icon>play_arrow</mat-icon>
-                    Start Godu
-                  </button>
-                  <button
-                    mat-flat-button
-                    color="primary"
-                    type="button"
-                    class="viewer__steps-list-btn"
-                    [class.viewer__steps-list-btn--open]="stepsListOpen"
-                    (click)="toggleStepsListPanel()"
-                    [attr.aria-expanded]="stepsListOpen"
-                    aria-controls="viewer-steps-list-panel"
-                    aria-label="Step list"
-                  >
-                    <mat-icon>list</mat-icon>
-                  </button>
+                  <div class="viewer__settings-row">
+                    <span>Loop all</span>
+                    <mat-slide-toggle
+                      [checked]="state.loopAll"
+                      (change)="onLoopAllChange($event.checked)"
+                      aria-label="Loop all"
+                    />
+                  </div>
+                  @if (state.iterationCount > 1) {
+                    <div class="viewer__settings-row">
+                      <span>Show iteration</span>
+                      <mat-slide-toggle
+                        [checked]="(showIteration$ | async) ?? true"
+                        (change)="onShowIterationChange($event.checked)"
+                        aria-label="Show iteration"
+                      />
+                    </div>
+                  }
+                  <app-save-godu-button [item]="item" appearance="row" />
                 </div>
-                <p class="viewer__start-hint">{{ startHint(item, state) }}</p>
-              </div>
-            } @else if (state.clipHoldActive) {
-              <div class="viewer__actions">
-                <button
-                  mat-stroked-button
-                  type="button"
-                  (click)="replayClip()"
-                  aria-label="Replay step"
-                >
-                  <mat-icon>replay</mat-icon>
-                  Replay step
+              }
+            </div>
+          </mat-sidenav>
+
+          <mat-sidenav-content class="viewer__main">
+            @if (state$ | async; as state) {
+              <header class="viewer__header">
+                <button mat-icon-button type="button" (click)="goBack()" aria-label="Back">
+                  <mat-icon>arrow_back</mat-icon>
                 </button>
-                @if (showLoopToggle(item, state)) {
-                  <button
-                    mat-icon-button
-                    type="button"
-                    class="viewer__loop"
-                    [class.viewer__loop--on]="clipLoops(state)"
-                    [attr.aria-pressed]="clipLoops(state)"
-                    [attr.aria-label]="clipLoops(state) ? 'Stop looping video' : 'Loop video'"
-                    (click)="toggleLoop(state)"
-                  >
-                    <mat-icon>loop</mat-icon>
-                  </button>
-                }
-                <button mat-flat-button color="primary" type="button" (click)="onHoldAdvance(state)">
-                  {{ isFinalStep(state) ? 'End' : 'Next' }}
-                </button>
-              </div>
-            } @else {
-              <div
-                class="viewer__transport"
-                [class.viewer__transport--beside]="transportBeside(item, state)"
-                [class.viewer__transport--left-handed]="(leftHanded$ | async) === true"
-              >
-                <div class="viewer__transport-loop">
-                  @if (showLoopToggle(item, state)) {
+                <div class="viewer__heading">
+                  @if (goduCreatorPath(item); as profilePath) {
+                    <a
+                      class="viewer__creator viewer__creator--link"
+                      [routerLink]="profilePath"
+                      [attr.aria-label]="'Open ' + creatorLabel(item) + ' on GODU'"
+                      >{{ creatorLabel(item) }}</a
+                    >
+                  } @else if (item.creatorDisplayName) {
+                    <p class="viewer__creator">{{ item.creatorDisplayName }}</p>
+                  }
+                  <h1 class="viewer__title">{{ item.title }}</h1>
+                </div>
+
+                @if (state.phase !== 'completed') {
+                  <div class="viewer__chrome">
                     <button
                       mat-icon-button
                       type="button"
-                      class="viewer__loop"
-                      [class.viewer__loop--on]="clipLoops(state)"
-                      [attr.aria-pressed]="clipLoops(state)"
-                      [attr.aria-label]="clipLoops(state) ? 'Stop looping video' : 'Loop video'"
-                      (click)="toggleLoop(state)"
+                      class="viewer__mute"
+                      (click)="toggleMute()"
+                      [attr.aria-label]="state.userMuted ? 'Unmute all' : 'Mute all'"
                     >
-                      <mat-icon>loop</mat-icon>
+                      <mat-icon>{{ state.userMuted ? 'volume_off' : 'volume_up' }}</mat-icon>
                     </button>
-                  }
-                </div>
-                <div class="viewer__transport-center">
-                  <ng-container *ngTemplateOutlet="timerBlock" />
-                </div>
-                <div class="viewer__transport-pause">
-                  <button
-                    mat-icon-button
-                    type="button"
-                    class="viewer__pause"
-                    (click)="togglePause(state)"
-                    [attr.aria-label]="state.phase === 'paused' ? 'Resume' : 'Pause'"
+                    <button
+                      mat-icon-button
+                      type="button"
+                      class="viewer__share"
+                      (click)="share(item)"
+                      [attr.aria-label]="shareCopied ? 'Link copied' : 'Share'"
+                    >
+                      <mat-icon>{{ shareCopied ? 'check' : 'share' }}</mat-icon>
+                    </button>
+                    <button
+                      mat-icon-button
+                      type="button"
+                      class="viewer__settings-btn"
+                      [class.viewer__settings-btn--open]="settingsOpen"
+                      (click)="toggleSettingsPanel()"
+                      [attr.aria-expanded]="settingsOpen"
+                      aria-controls="viewer-settings-panel"
+                      aria-label="Playback settings"
+                    >
+                      <mat-icon>settings</mat-icon>
+                    </button>
+                  </div>
+                }
+              </header>
+            }
+
+            @if ((showVideoPane$ | async) !== false) {
+              @if (state$ | async; as videoState) {
+                @if (instructionCard(videoState); as card) {
+                  <div class="viewer__card">
+                    <app-instruction-card
+                      [card]="card"
+                      [remainingSeconds]="
+                        instructionCardPreview(videoState) ? null : videoState.remainingSeconds
+                      "
+                      [preview]="instructionCardPreview(videoState)"
+                    />
+                  </div>
+                } @else if (showVideoHost(item, videoState)) {
+                  <div
+                    class="viewer__video"
+                    [class.viewer__video--hidden]="(showVideo$ | async) === false"
                   >
-                    <mat-icon>
-                      {{ state.phase === 'paused' ? 'play_arrow' : 'pause' }}
-                    </mat-icon>
-                  </button>
-                </div>
+                    <app-video-host
+                      [provider]="item.video.provider"
+                      [externalVideoId]="item.video.externalVideoId"
+                      (playerReady)="onPlayerReady($event)"
+                    />
+                    @if ((showVideo$ | async) !== false && stillOverlay(videoState); as still) {
+                      <div class="viewer__still-overlay">
+                        <app-instruction-card
+                          [card]="still"
+                          [remainingSeconds]="videoState.remainingSeconds"
+                          [overlay]="true"
+                        />
+                      </div>
+                    }
+                    @if (videoState.clipHoldActive && videoState.selectedStep) {
+                      <div class="viewer__clip-hold" aria-live="polite">
+                        <h2 class="viewer__clip-hold-title">
+                          {{ stepTitle(videoState.selectedStep) }}
+                        </h2>
+                        @if (videoState.selectedStep.description) {
+                          <p class="viewer__clip-hold-copy">
+                            {{ videoState.selectedStep.description }}
+                          </p>
+                        }
+                        <div class="viewer__clip-hold-actions">
+                          <button
+                            mat-stroked-button
+                            type="button"
+                            (click)="replayClip()"
+                            aria-label="Replay step"
+                          >
+                            <mat-icon>replay</mat-icon>
+                            Replay step
+                          </button>
+                          <button
+                            mat-flat-button
+                            color="primary"
+                            type="button"
+                            (click)="onHoldAdvance(videoState)"
+                          >
+                            {{ isFinalStep(videoState) ? 'End' : 'Next' }}
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+
+                  @if ((showVideo$ | async) === false) {
+                    <div class="viewer__video-off" aria-live="polite">
+                      <mat-icon>videocam_off</mat-icon>
+                      <p>Video guidance off — timers and step text only.</p>
+                    </div>
+                  }
+                }
+              }
+            }
+
+            @if (
+              hasVideo(item) && usesContinuousSoundtrack(item) && (showVideoPane$ | async) !== false
+            ) {
+              <div class="viewer__soundtrack" aria-hidden="true">
+                <app-video-host
+                  [provider]="item.video.provider"
+                  [externalVideoId]="item.video.externalVideoId"
+                  (playerReady)="onSoundtrackReady($event)"
+                />
               </div>
             }
-          </section>
 
-          <div class="viewer__dock">
-            <app-step-navigator
-              [steps]="activitySteps(item)"
-              [selectedIndex]="(state.stepNumber ?? 0) - 1"
-              [allowWrapNext]="canWrapNext(state)"
-              [allowWrapPrevious]="canWrapPrevious(state)"
-              [showEnd]="showEnd(state)"
-              (stepSelected)="selectActivityStep($event)"
-              (wrapNext)="next()"
-              (wrapPrevious)="previous()"
-              (finishSession)="endSession()"
-            />
-          </div>
-        }
-      }
-        </mat-sidenav-content>
-      </mat-sidenav-container>
-    </div>
+            @if (state$ | async; as state) {
+              @if (state.phase === 'completed') {
+                <app-completion-panel
+                  [stepsItem]="item"
+                  [completedStep]="state.selectedStep"
+                  [elapsedSeconds]="state.elapsedSeconds"
+                  [relatedSteps]="(related$ | async) ?? []"
+                  (replay)="replay()"
+                  (home)="goBack()"
+                />
+              } @else {
+                <section class="viewer__controls">
+                  @if (state.phase !== 'ready' && state.phase !== 'idle') {
+                    <p class="viewer__step-count">
+                      @if (state.selectedStep) {
+                        @if (isGap(state)) {
+                          Up next · Step {{ state.stepNumber }} of {{ state.stepCount }}
+                        } @else {
+                          Step {{ state.stepNumber }} of {{ state.stepCount }}
+                        }
+                        @if (iterationCaption(state); as caption) {
+                          <span class="viewer__iteration"> · {{ caption }}</span>
+                        }
+                        @if (state.continuousSoundtrackActive) {
+                          <span class="viewer__soundtrack-badge"> · Soundtrack</span>
+                        }
+                      } @else {
+                        Loading step…
+                      }
+                    </p>
+                  }
+
+                  @if (
+                    state.phase !== 'ready' &&
+                    state.phase !== 'idle' &&
+                    (!instructionCard(state) || instructionCardPreview(state)) &&
+                    !stillOverlay(state)
+                  ) {
+                    <h2 class="viewer__step-title">
+                      {{ stepTitle(state.selectedStep) }}
+                    </h2>
+                  }
+
+                  @if (state.phase !== 'ready' && state.phase !== 'idle') {
+                    @if (isGap(state) && state.gapMessage) {
+                      <p class="viewer__gap-message">{{ state.gapMessage }}</p>
+                    } @else if (state.selectedStep?.description) {
+                      <div
+                        class="viewer__step-description"
+                        [class.viewer__step-description--marquee]="descriptionMarquee"
+                        #descriptionHost
+                      >
+                        <div
+                          class="viewer__step-description-track"
+                          [class.viewer__step-description-track--marquee]="descriptionMarquee"
+                          [style.--marquee-duration]="descriptionMarqueeDuration"
+                        >
+                          <span class="viewer__step-description-text">{{
+                            state.selectedStep?.description
+                          }}</span>
+                          @if (descriptionMarquee) {
+                            <span class="viewer__step-description-text" aria-hidden="true">{{
+                              state.selectedStep?.description
+                            }}</span>
+                          }
+                        </div>
+                      </div>
+                    }
+                  }
+
+                  <ng-template #timerBlock>
+                    @if (isGap(state)) {
+                      <p class="viewer__gap-countdown" aria-live="polite">
+                        Get ready to go{{ state.startGapActive ? '' : ' again' }} in
+                        {{ gapCountdown(state.remainingSeconds) }}
+                      </p>
+                    } @else if (
+                      !state.clipHoldActive && !instructionCard(state) && !stillOverlay(state)
+                    ) {
+                      @if (state.isTimedStep) {
+                        <div
+                          class="viewer__timer-dial"
+                          role="progressbar"
+                          [style.--ring-offset]="timerRingOffset(state)"
+                          [attr.aria-valuemin]="0"
+                          [attr.aria-valuemax]="100"
+                          [attr.aria-valuenow]="timerProgress(state)"
+                          [attr.aria-label]="formatRemaining(state.remainingSeconds) + ' remaining'"
+                        >
+                          <svg class="viewer__timer-ring" viewBox="0 0 100 100" aria-hidden="true">
+                            <circle class="viewer__timer-ring-track" cx="50" cy="50" r="42" />
+                            <circle
+                              class="viewer__timer-ring-value"
+                              cx="50"
+                              cy="50"
+                              r="42"
+                              pathLength="100"
+                            />
+                          </svg>
+                          <p class="viewer__timer">{{ formatRemaining(state.remainingSeconds) }}</p>
+                        </div>
+                      } @else {
+                        <p class="viewer__timer viewer__timer--untimed">
+                          {{ formatRemaining(state.remainingSeconds) }}
+                        </p>
+                      }
+                    }
+                  </ng-template>
+
+                  @if (state.phase === 'ready' || state.phase === 'idle') {
+                    <ng-container *ngTemplateOutlet="timerBlock" />
+                    <div class="viewer__start">
+                      <div class="viewer__start-row" role="group" aria-label="Start playback">
+                        <button
+                          mat-flat-button
+                          color="primary"
+                          type="button"
+                          class="viewer__start-button"
+                          (click)="start()"
+                          [disabled]="!state.selectedStep"
+                        >
+                          <mat-icon>play_arrow</mat-icon>
+                          Start Godu
+                        </button>
+                        <button
+                          mat-flat-button
+                          color="primary"
+                          type="button"
+                          class="viewer__steps-list-btn"
+                          [class.viewer__steps-list-btn--open]="stepsListOpen"
+                          (click)="toggleStepsListPanel()"
+                          [attr.aria-expanded]="stepsListOpen"
+                          aria-controls="viewer-steps-list-panel"
+                          aria-label="Step list"
+                        >
+                          <mat-icon>list</mat-icon>
+                        </button>
+                      </div>
+                      <p class="viewer__start-hint">{{ startHint(item, state) }}</p>
+                    </div>
+                  } @else if (state.clipHoldActive) {
+                    <div class="viewer__actions">
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="replayClip()"
+                        aria-label="Replay step"
+                      >
+                        <mat-icon>replay</mat-icon>
+                        Replay step
+                      </button>
+                      @if (showLoopToggle(item, state)) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="viewer__loop"
+                          [class.viewer__loop--on]="clipLoops(state)"
+                          [attr.aria-pressed]="clipLoops(state)"
+                          [attr.aria-label]="clipLoops(state) ? 'Stop looping video' : 'Loop video'"
+                          (click)="toggleLoop(state)"
+                        >
+                          <mat-icon>loop</mat-icon>
+                        </button>
+                      }
+                      <button
+                        mat-flat-button
+                        color="primary"
+                        type="button"
+                        (click)="onHoldAdvance(state)"
+                      >
+                        {{ isFinalStep(state) ? 'End' : 'Next' }}
+                      </button>
+                    </div>
+                  } @else {
+                    <div
+                      class="viewer__transport"
+                      [class.viewer__transport--beside]="transportBeside(item, state)"
+                      [class.viewer__transport--left-handed]="(leftHanded$ | async) === true"
+                    >
+                      <div class="viewer__transport-loop">
+                        @if (showLoopToggle(item, state)) {
+                          <button
+                            mat-icon-button
+                            type="button"
+                            class="viewer__loop"
+                            [class.viewer__loop--on]="clipLoops(state)"
+                            [attr.aria-pressed]="clipLoops(state)"
+                            [attr.aria-label]="
+                              clipLoops(state) ? 'Stop looping video' : 'Loop video'
+                            "
+                            (click)="toggleLoop(state)"
+                          >
+                            <mat-icon>loop</mat-icon>
+                          </button>
+                        }
+                      </div>
+                      <div class="viewer__transport-center">
+                        <ng-container *ngTemplateOutlet="timerBlock" />
+                      </div>
+                      <div class="viewer__transport-pause">
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="viewer__pause"
+                          (click)="togglePause(state)"
+                          [attr.aria-label]="state.phase === 'paused' ? 'Resume' : 'Pause'"
+                        >
+                          <mat-icon>
+                            {{ state.phase === 'paused' ? 'play_arrow' : 'pause' }}
+                          </mat-icon>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </section>
+
+                <div class="viewer__dock">
+                  <app-step-navigator
+                    [steps]="activitySteps(item)"
+                    [selectedIndex]="(state.stepNumber ?? 0) - 1"
+                    [allowWrapNext]="canWrapNext(state)"
+                    [allowWrapPrevious]="canWrapPrevious(state)"
+                    [showEnd]="showEnd(state)"
+                    (stepSelected)="selectActivityStep($event)"
+                    (wrapNext)="next()"
+                    (wrapPrevious)="previous()"
+                    (finishSession)="endSession()"
+                  />
+                </div>
+              }
+            }
+          </mat-sidenav-content>
+        </mat-sidenav-container>
+      </div>
     }
   }
 </app-page-template>

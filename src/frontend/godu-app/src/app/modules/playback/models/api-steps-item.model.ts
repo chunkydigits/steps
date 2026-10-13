@@ -61,6 +61,7 @@ export interface ApiStepsItem {
   publishedUtc?: string | null;
   publicPath?: string | null;
   hasClaimableSample?: boolean;
+  sampleClaimExpiresUtc?: string | null;
 }
 
 export interface ApiStepDefinitionRequest {

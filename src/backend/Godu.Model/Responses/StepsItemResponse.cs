@@ -59,5 +59,7 @@ public sealed class StepsItemResponse
 
     public bool HasClaimableSample { get; init; }
 
+    public DateTime? SampleClaimExpiresUtc { get; init; }
+
     public string? SampleClaimUrl { get; init; }
 }

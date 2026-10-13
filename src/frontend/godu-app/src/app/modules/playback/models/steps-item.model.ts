@@ -48,4 +48,5 @@ export interface StepsItem {
   publishedUtc?: string;
   publicPath?: string;
   hasClaimableSample?: boolean;
+  sampleClaimExpiresUtc?: string | null;
 }

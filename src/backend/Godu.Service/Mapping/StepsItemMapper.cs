@@ -41,6 +41,7 @@ public static class StepsItemMapper
             HasClaimableSample = document.SampleClaimTokenHash is not null
                 && document.SampleClaimExpiresUtc > DateTime.UtcNow
                 && document.ClaimedByUserId is null,
+            SampleClaimExpiresUtc = document.SampleClaimExpiresUtc,
             Video = new VideoReferenceResponse
             {
                 Provider = document.Video.Provider,
