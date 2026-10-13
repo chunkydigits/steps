@@ -20,11 +20,12 @@ import {
   of,
   shareReplay,
   startWith,
-  switchMap,
-  take,
-  takeUntil,
-  tap,
-  throwError,
+    switchMap,
+    take,
+    takeUntil,
+    tap,
+    throwError,
+    finalize,
 } from 'rxjs';
 import { PageTemplateComponent } from '../../../../components/page-template/page-template.component';
 import { problemDetail } from '../../../../core/http-problem';
@@ -80,6 +81,9 @@ import { StepsVisibility } from '../../models/steps-visibility.enum';
 import { AnalyticsEvent } from '../../../../core/analytics/analytics-event';
 import { AnalyticsService } from '../../../../core/analytics/analytics.service';
 import { SavedGodusService } from '../../services/saved-godus.service';
+import { mapApiStepsItem } from '../../models/api-steps-item.mapper';
+import { AuthService } from '@auth0/auth0-angular';
+import { PlatformAccountsApiService } from '../../../settings/services/platform-accounts-api.service';
 
 interface ViewerLoadView {
   loading: boolean;
@@ -118,6 +122,8 @@ export class ViewerPageComponent implements OnDestroy {
   private readonly wakeLock = inject(ScreenWakeLockService);
   private readonly analytics = inject(AnalyticsService);
   private readonly savedGodus = inject(SavedGodusService);
+  private readonly auth = inject(AuthService);
+  private readonly platformAccounts = inject(PlatformAccountsApiService);
   private readonly shareGodu = inject(ShareGoduService);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly destroy$ = new Subject<void>();
@@ -135,9 +141,13 @@ export class ViewerPageComponent implements OnDestroy {
   shareCopied = false;
   descriptionMarquee = false;
   descriptionMarqueeDuration = '14s';
+  claimMessage: string | null = null;
+  claimNeedsSupport = false;
+  claimBusy = false;
   private shareCopiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly showVideo$ = this.preferences.showVideo$;
+  readonly isAuthenticated$ = this.auth.isAuthenticated$;
   readonly leftHanded$ = this.preferences.leftHanded$;
   readonly clipAudio$ = this.preferences.clipAudio$;
   readonly voiceCues$ = this.userSettings.voiceCues$;
@@ -762,6 +772,14 @@ export class ViewerPageComponent implements OnDestroy {
   }
 
   private resolveItem(params: ParamMap): Observable<StepsItem> {
+    const sampleToken = params.get('token');
+    if (sampleToken) {
+      return this.publicStepsApi.getSample(sampleToken).pipe(
+        map((apiItem) => mapApiStepsItem(apiItem)),
+        catchError(() => { throw new Error('This creator sample is no longer available.'); }),
+        switchMap((item) => this.applySettings(item)),
+      );
+    }
     const id = params.get('id');
     if (id) {
       return this.demoSteps.getById(id).pipe(
@@ -787,6 +805,54 @@ export class ViewerPageComponent implements OnDestroy {
     }
 
     return throwError(() => new Error('This Godu was not found.'));
+  }
+
+  isSample(item: StepsItem): boolean {
+    return !!this.route.snapshot.paramMap.get('token') && !!item.hasClaimableSample;
+  }
+
+  claimSample(item: StepsItem): void {
+    const token = this.route.snapshot.paramMap.get('token');
+    if (!token || this.claimBusy) return;
+    this.auth.isAuthenticated$.pipe(take(1)).subscribe((authenticated) => {
+      if (!authenticated) {
+        void this.auth.loginWithRedirect({ appState: { target: this.router.url } });
+        return;
+      }
+      this.claimBusy = true;
+      this.claimMessage = null;
+      this.claimNeedsSupport = false;
+      this.platformAccounts.list().pipe(
+        switchMap((accounts) => {
+          const account = accounts.find((a) => a.provider.toLowerCase() === 'tiktok' && a.isVerified);
+          if (account) return this.publicStepsApi.claimSample(token, account.id);
+          this.claimMessage = 'Opening TikTok so you can connect the account that owns this video…';
+          return this.platformAccounts.startConnect('tiktok', this.router.url).pipe(
+            tap((started) => window.location.assign(started.authorizationUrl)),
+            switchMap(() => of(null)),
+          );
+        }),
+        catchError((err: unknown) => {
+          this.claimBusy = false;
+          this.claimMessage = `${problemDetail(
+            err,
+            'We could not verify this TikTok account yet.',
+          )}`;
+          this.claimNeedsSupport = true;
+          this.changeDetector.markForCheck();
+          return of(null);
+        }),
+        finalize(() => {
+          this.claimBusy = false;
+        }),
+        take(1),
+      ).subscribe((claimed) => {
+        if (claimed) {
+          this.claimMessage = 'Verified — this GODU is now in your account.';
+          void this.router.navigateByUrl('/my-steps');
+        }
+      });
+    });
   }
 
   private applySettings(item: StepsItem): Observable<StepsItem> {

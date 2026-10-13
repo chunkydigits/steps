@@ -10,6 +10,8 @@ using Godu.Service.Mapping;
 using Godu.Service.TikTok;
 using Godu.Service.Validation;
 using Godu.Utility;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Godu.Service.StepsItems;
 
@@ -21,6 +23,7 @@ public sealed class StepsItemService : IStepsItemService
     private readonly ITikTokVideoOwnershipVerifier _ownership;
     private readonly ICreatorService _creators;
     private readonly ICreatorEntitlementService _entitlement;
+    private readonly IAdminAccessService? _admin;
 
     public StepsItemService(
         IStepsItemRepository repository,
@@ -28,7 +31,8 @@ public sealed class StepsItemService : IStepsItemService
         ICurrentUser currentUser,
         ITikTokVideoOwnershipVerifier ownership,
         ICreatorService creators,
-        ICreatorEntitlementService entitlement)
+        ICreatorEntitlementService entitlement,
+        IAdminAccessService? admin = null)
     {
         _repository = repository;
         _platformAccounts = platformAccounts;
@@ -36,6 +40,7 @@ public sealed class StepsItemService : IStepsItemService
         _ownership = ownership;
         _creators = creators;
         _entitlement = entitlement;
+        _admin = admin;
     }
 
     public async Task<IReadOnlyList<StepsItemResponse>> ListMineAsync(
@@ -412,6 +417,77 @@ public sealed class StepsItemService : IStepsItemService
         var updated = await _repository.UpdateAsync(existing, cancellationToken).ConfigureAwait(false);
         return await ToResponseAsync(updated, cancellationToken).ConfigureAwait(false);
     }
+
+    public async Task<SampleLinkResponse> CreateSampleLinkAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        if (_admin is null)
+            throw new InvalidOperationException("Admin access is not configured.");
+        await _admin.RequireAdminAsync(cancellationToken).ConfigureAwait(false);
+        var item = (await _repository.ListAllAsync(cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
+        if (item is null) throw new KeyNotFoundException("Steps item not found.");
+
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        item.SampleClaimTokenHash = TokenHash(token);
+        item.SampleClaimExpiresUtc = DateTime.UtcNow.AddDays(14);
+        item.Visibility = StepsItemMapper.VisibilityName(StepsVisibility.Unlisted);
+        item.UpdatedUtc = DateTime.UtcNow;
+        await _repository.UpdateAsync(item, cancellationToken).ConfigureAwait(false);
+        return new SampleLinkResponse { Url = $"/sample/{token}", ExpiresUtc = item.SampleClaimExpiresUtc.Value };
+    }
+
+    public async Task<IReadOnlyList<StepsItemResponse>> ListAllForAdminAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (_admin is null) throw new InvalidOperationException("Admin access is not configured.");
+        await _admin.RequireAdminAsync(cancellationToken).ConfigureAwait(false);
+        var items = await _repository.ListAllAsync(cancellationToken).ConfigureAwait(false);
+        return await MapManyAsync(items, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<StepsItemResponse?> GetSampleAsync(
+        string token,
+        CancellationToken cancellationToken = default)
+    {
+        var item = await _repository.GetBySampleClaimTokenHashAsync(TokenHash(token), cancellationToken)
+            .ConfigureAwait(false);
+        // A creator sample is intentionally unlisted, but must remain accessible
+        // regardless of the original owner's public publishing entitlement.
+        return item is null ? null : await ToResponseAsync(item, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<StepsItemResponse> ClaimSampleAsync(
+        string token,
+        ClaimSampleRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireUserId();
+        var item = await _repository.GetBySampleClaimTokenHashAsync(TokenHash(token), cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new KeyNotFoundException("This sample link is expired or has already been claimed.");
+        var account = await _platformAccounts.GetByIdAsync(
+            request.LinkedPlatformAccountId, userId, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Connect the TikTok account that owns this video first.");
+        if (!account.IsVerified)
+            throw new InvalidOperationException("Verify your TikTok account before claiming this GODU.");
+        if (!string.Equals(item.Video.Provider, "tiktok", StringComparison.OrdinalIgnoreCase)
+            || !await _ownership.OwnsVideoAsync(account, item.Video.ExternalVideoId, cancellationToken).ConfigureAwait(false))
+            throw new InvalidOperationException("This TikTok account does not own the video used by this GODU.");
+
+        item.LinkedPlatformAccountId = account.Id;
+        item.Visibility = StepsItemMapper.VisibilityName(StepsVisibility.Private);
+        item.Video.CreatorUsername = account.Username.Trim().TrimStart('@').ToLowerInvariant();
+        item.Video.CreatorExternalAccountId = account.ExternalAccountId;
+        return await ToResponseAsync(
+            await _repository.TransferOwnershipAsync(item, userId, cancellationToken).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private static string TokenHash(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private async Task<LinkedPlatformAccountDocument> ResolvePublishAccountAsync(
         string userId,

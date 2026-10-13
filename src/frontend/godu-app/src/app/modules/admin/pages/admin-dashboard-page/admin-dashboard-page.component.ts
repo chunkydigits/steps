@@ -8,11 +8,14 @@ import { problemDetail } from '../../../../core/http-problem';
 import { MaterialModule } from '../../../../core/material.module';
 import { AdminUser, UpdateAdminUserRequest } from '../../models/admin-user.model';
 import { AdminUsersApiService } from '../../services/admin-users-api.service';
+import { AdminStepsApiService } from '../../services/admin-steps-api.service';
+import { ApiStepsItem } from '../../../playback/models/api-steps-item.model';
 
 interface AdminDashboardView {
   loading: boolean;
   users: AdminUser[];
   error: string | null;
+  steps: ApiStepsItem[];
 }
 
 @Component({
@@ -23,6 +26,7 @@ interface AdminDashboardView {
 })
 export class AdminDashboardPageComponent {
   private readonly api = inject(AdminUsersApiService);
+  private readonly stepsApi = inject(AdminStepsApiService);
   private readonly currentUser = inject(CurrentUserService);
   private readonly reload$ = new Subject<void>();
   private readonly update$ = new Subject<{ id: string; request: UpdateAdminUserRequest }>();
@@ -63,15 +67,21 @@ export class AdminDashboardPageComponent {
     this.update$.next({ id: user.id, request: { isInternal } });
   }
 
+  createSampleLink(item: ApiStepsItem): void {
+    this.stepsApi.createSampleLink(item.id).subscribe({
+      next: (result) => {
+        const url = new URL(result.url, window.location.origin).toString();
+        void navigator.clipboard?.writeText(url);
+        window.alert(`Sample link copied:\n${url}`);
+      },
+      error: (err: unknown) => window.alert(problemDetail(err, 'Could not create sample link.')),
+    });
+  }
+
   private load(): Observable<AdminDashboardView> {
     return this.api.list().pipe(
-      map(
-        (users): AdminDashboardView => ({
-          loading: false,
-          users,
-          error: null,
-        }),
-      ),
+      switchMap((users) => this.stepsApi.list().pipe(map((steps) => ({ users, steps })))),
+      map(({ users, steps }): AdminDashboardView => ({ loading: false, users, steps, error: null })),
       startWith(emptyView({ loading: true })),
       catchError((err: unknown) =>
         of(emptyView({ error: problemDetail(err, 'Could not load users.') })),
@@ -84,6 +94,7 @@ function emptyView(overrides: Partial<AdminDashboardView> = {}): AdminDashboardV
   return {
     loading: false,
     users: [],
+    steps: [],
     error: null,
     ...overrides,
   };

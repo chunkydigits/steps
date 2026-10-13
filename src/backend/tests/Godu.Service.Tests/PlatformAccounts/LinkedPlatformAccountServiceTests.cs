@@ -116,6 +116,31 @@ public sealed class LinkedPlatformAccountServiceTests
     }
 
     [Fact]
+    public async Task CompleteConnectFromCallbackAsync_WhenReturnPathWasProvided_ThenReturnsToThatPath()
+    {
+        Authenticate("usr_owner");
+        var started = await _sut.StartConnectAsync("tiktok", "/sample/sample-token");
+        var state = ExtractState(started.AuthorizationUrl);
+
+        _tikTok
+            .Setup(c => c.ExchangeCodeAsync("auth-code", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ValidTokens());
+        _tikTok
+            .Setup(c => c.GetUserInfoAsync("access-token", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ValidProfile());
+        _repository
+            .Setup(r => r.GetByProviderAndExternalIdAsync("tiktok", "open-1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((LinkedPlatformAccountDocument?)null);
+        _repository
+            .Setup(r => r.CreateAsync(It.IsAny<LinkedPlatformAccountDocument>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((LinkedPlatformAccountDocument account, CancellationToken _) => account);
+
+        var url = await _sut.CompleteConnectFromCallbackAsync("tiktok", "auth-code", state, null);
+
+        url.Should().Be("http://localhost:4200/sample/sample-token?linked=tiktok");
+    }
+
+    [Fact]
     public async Task CompleteConnectFromCallbackAsync_WhenStateUnknown_ThenReturnsInvalid()
     {
         var url = await _sut.CompleteConnectFromCallbackAsync("tiktok", "code", "missing-state", null);

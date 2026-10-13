@@ -47,4 +47,5 @@ export interface StepsItem {
   updatedUtc?: string;
   publishedUtc?: string;
   publicPath?: string;
+  hasClaimableSample?: boolean;
 }

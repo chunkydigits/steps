@@ -63,6 +63,7 @@ public sealed class LinkedPlatformAccountService : ILinkedPlatformAccountService
 
     public Task<PlatformConnectStartResponse> StartConnectAsync(
         string provider,
+        string? returnPath = null,
         CancellationToken cancellationToken = default)
     {
         var userId = RequireUserId();
@@ -77,7 +78,7 @@ public sealed class LinkedPlatformAccountService : ILinkedPlatformAccountService
                 "TikTok Login Kit is not configured. Set TikTok:ClientKey and TikTok:ClientSecret.");
         }
 
-        var state = _oauthState.Create(userId);
+        var state = _oauthState.Create(userId, SafeReturnPath(returnPath));
         var url = BuildAuthorizeUrl(state);
         return Task.FromResult(new PlatformConnectStartResponse
         {
@@ -112,7 +113,7 @@ public sealed class LinkedPlatformAccountService : ILinkedPlatformAccountService
 
         if (string.IsNullOrWhiteSpace(code)
             || string.IsNullOrWhiteSpace(state)
-            || !_oauthState.TryConsume(state, out var userId))
+            || !_oauthState.TryConsume(state, out var userId, out var returnPath))
         {
             return FrontendReturn("error=invalid");
         }
@@ -161,7 +162,7 @@ public sealed class LinkedPlatformAccountService : ILinkedPlatformAccountService
                 .ConfigureAwait(false);
 
             _logger.LogInformation("TikTok linked account persisted successfully.");
-            return FrontendReturn("linked=tiktok");
+            return FrontendReturn("linked=tiktok", returnPath);
         }
         catch (PlatformAccountAlreadyLinkedException)
         {
@@ -461,8 +462,17 @@ public sealed class LinkedPlatformAccountService : ILinkedPlatformAccountService
             Uri.EscapeDataString(state));
     }
 
-    private string FrontendReturn(string query)
+    private string FrontendReturn(string query, string? returnPath = null)
     {
+        if (!string.IsNullOrWhiteSpace(returnPath))
+        {
+            var returnSeparator = returnPath.Contains('?') ? '&' : '?';
+            var configuredFrontend = _tikTok.FrontendReturnUrl.TrimEnd('/');
+            var origin = Uri.TryCreate(configuredFrontend, UriKind.Absolute, out var uri)
+                ? uri.GetLeftPart(UriPartial.Authority)
+                : string.Empty;
+            return $"{origin}{returnPath}{returnSeparator}{query}";
+        }
         var baseUrl = _tikTok.FrontendReturnUrl.TrimEnd('/');
         if (string.IsNullOrWhiteSpace(baseUrl))
         {
@@ -472,6 +482,11 @@ public sealed class LinkedPlatformAccountService : ILinkedPlatformAccountService
         var separator = baseUrl.Contains('?', StringComparison.Ordinal) ? '&' : '?';
         return $"{baseUrl}{separator}{query}";
     }
+
+    private static string? SafeReturnPath(string? path) =>
+        !string.IsNullOrWhiteSpace(path) && path.StartsWith('/') && !path.StartsWith("//")
+            ? path
+            : null;
 
     private string RequireUserId()
     {

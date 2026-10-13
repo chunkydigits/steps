@@ -27,6 +27,31 @@ public sealed class InMemoryStepsItemRepository : IStepsItemRepository
         return Task.FromResult<StepsItemDocument?>(Clone(item));
     }
 
+    public Task<IReadOnlyList<StepsItemDocument>> ListAllAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<StepsItemDocument>>(_store.Values.Select(Clone).ToList());
+
+    public Task<StepsItemDocument?> GetBySampleClaimTokenHashAsync(
+        string tokenHash,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(_store.Values.FirstOrDefault(x =>
+            string.Equals(x.SampleClaimTokenHash, tokenHash, StringComparison.Ordinal)
+            && x.SampleClaimExpiresUtc > DateTime.UtcNow
+            && x.ClaimedByUserId is null) is { } item ? Clone(item) : null);
+
+    public Task<StepsItemDocument> TransferOwnershipAsync(
+        StepsItemDocument item,
+        string newUserId,
+        CancellationToken cancellationToken = default)
+    {
+        item.CreatedByUserId = newUserId;
+        item.ClaimedByUserId = newUserId;
+        item.ClaimedUtc = DateTime.UtcNow;
+        item.SampleClaimTokenHash = null;
+        item.SampleClaimExpiresUtc = null;
+        item.UpdatedUtc = DateTime.UtcNow;
+        return UpdateAsync(item, cancellationToken);
+    }
+
     public Task<IReadOnlyList<StepsItemDocument>> ListByUserAsync(
         string createdByUserId,
         bool includeArchived,
@@ -198,6 +223,10 @@ public sealed class InMemoryStepsItemRepository : IStepsItemRepository
             Visibility = item.Visibility,
             Status = item.Status,
             Slug = item.Slug,
+            SampleClaimTokenHash = item.SampleClaimTokenHash,
+            SampleClaimExpiresUtc = item.SampleClaimExpiresUtc,
+            ClaimedByUserId = item.ClaimedByUserId,
+            ClaimedUtc = item.ClaimedUtc,
             Title = item.Title,
             Description = item.Description,
             CreatorDisplayName = item.CreatorDisplayName,

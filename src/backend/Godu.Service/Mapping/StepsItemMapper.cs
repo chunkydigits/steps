@@ -38,6 +38,9 @@ public static class StepsItemMapper
             UpdatedUtc = document.UpdatedUtc,
             PublishedUtc = document.PublishedUtc,
             PublicPath = PublicPathFor(document),
+            HasClaimableSample = document.SampleClaimTokenHash is not null
+                && document.SampleClaimExpiresUtc > DateTime.UtcNow
+                && document.ClaimedByUserId is null,
             Video = new VideoReferenceResponse
             {
                 Provider = document.Video.Provider,

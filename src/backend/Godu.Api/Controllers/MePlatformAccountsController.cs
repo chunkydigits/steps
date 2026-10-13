@@ -44,11 +44,12 @@ public sealed class MePlatformAccountsController : ControllerBase
     [HttpPost("{provider}/connect")]
     public async Task<IActionResult> ConnectAsync(
         string provider,
+        [FromQuery] string? returnPath,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            var started = await _platformAccounts.StartConnectAsync(provider, cancellationToken);
+            var started = await _platformAccounts.StartConnectAsync(provider, returnPath, cancellationToken);
             return Ok(started);
         }
         catch (UnauthorizedAccessException ex)

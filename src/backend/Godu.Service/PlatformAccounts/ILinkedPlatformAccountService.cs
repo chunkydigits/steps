@@ -9,6 +9,7 @@ public interface ILinkedPlatformAccountService
 
     Task<PlatformConnectStartResponse> StartConnectAsync(
         string provider,
+        string? returnPath = null,
         CancellationToken cancellationToken = default);
 
     Task<string> CompleteConnectFromCallbackAsync(

@@ -34,6 +34,7 @@ export function mapApiStepsItem(api: ApiStepsItem): StepsItem {
     updatedUtc: api.updatedUtc,
     publishedUtc: api.publishedUtc ?? undefined,
     publicPath: api.publicPath ?? publicViewerPath(api) ?? undefined,
+    hasClaimableSample: api.hasClaimableSample ?? false,
     video: mapVideo(api.video),
     steps: api.steps.map(mapStep),
   };

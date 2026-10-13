@@ -10,16 +10,23 @@ public sealed class InMemoryPlatformOAuthStateStore : IPlatformOAuthStateStore
     private readonly ConcurrentDictionary<string, Entry> _store = new(StringComparer.Ordinal);
 
     public string Create(string userId)
+        => Create(userId, null);
+
+    public string Create(string userId, string? returnPath)
     {
         PruneExpired();
         var state = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        _store[state] = new Entry(userId, DateTime.UtcNow.Add(Ttl));
+        _store[state] = new Entry(userId, returnPath, DateTime.UtcNow.Add(Ttl));
         return state;
     }
 
     public bool TryConsume(string state, out string userId)
+        => TryConsume(state, out userId, out _);
+
+    public bool TryConsume(string state, out string userId, out string? returnPath)
     {
         userId = string.Empty;
+        returnPath = null;
         if (string.IsNullOrWhiteSpace(state) || !_store.TryRemove(state, out var entry))
         {
             return false;
@@ -31,6 +38,7 @@ public sealed class InMemoryPlatformOAuthStateStore : IPlatformOAuthStateStore
         }
 
         userId = entry.UserId;
+        returnPath = entry.ReturnPath;
         return true;
     }
 
@@ -46,5 +54,5 @@ public sealed class InMemoryPlatformOAuthStateStore : IPlatformOAuthStateStore
         }
     }
 
-    private sealed record Entry(string UserId, DateTime ExpiresUtc);
+    private sealed record Entry(string UserId, string? ReturnPath, DateTime ExpiresUtc);
 }

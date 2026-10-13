@@ -9,6 +9,17 @@ public interface IStepsItemRepository
         string createdByUserId,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<StepsItemDocument>> ListAllAsync(CancellationToken cancellationToken = default);
+
+    Task<StepsItemDocument?> GetBySampleClaimTokenHashAsync(
+        string tokenHash,
+        CancellationToken cancellationToken = default);
+
+    Task<StepsItemDocument> TransferOwnershipAsync(
+        StepsItemDocument item,
+        string newUserId,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<StepsItemDocument>> ListByUserAsync(
         string createdByUserId,
         bool includeArchived,

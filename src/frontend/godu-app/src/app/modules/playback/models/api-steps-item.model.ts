@@ -60,6 +60,7 @@ export interface ApiStepsItem {
   updatedUtc: string;
   publishedUtc?: string | null;
   publicPath?: string | null;
+  hasClaimableSample?: boolean;
 }
 
 export interface ApiStepDefinitionRequest {

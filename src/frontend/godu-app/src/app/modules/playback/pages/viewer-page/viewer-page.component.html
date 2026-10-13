@@ -15,6 +15,32 @@
       [class.viewer--video-off]="hasVideo(item) && (showVideo$ | async) === false"
       [class.viewer--complete]="(showVideoPane$ | async) === false"
     >
+      @if (isSample(item)) {
+        <section class="viewer__claim" aria-labelledby="claim-title">
+          <div>
+            <p class="viewer__claim-eyebrow">Creator sample</p>
+            <h1 id="claim-title">Claim this GODU</h1>
+            <p>
+              Sign in, connect the TikTok account that posted this video, and we’ll verify it before
+              transferring the GODU to you.
+            </p>
+            @if (claimMessage) {
+              <p class="viewer__claim-message" role="status">
+                {{ claimMessage }}
+                @if (claimNeedsSupport) {
+                  <span>
+                    If the problem persists, contact
+                    <a href="mailto:connections@godu.it">connections@godu.it</a>.
+                  </span>
+                }
+              </p>
+            }
+          </div>
+          <button mat-flat-button color="primary" type="button" (click)="claimSample(item)" [disabled]="claimBusy">
+            {{ claimBusy ? 'Checking TikTok…' : 'Claim this GODU' }}
+          </button>
+        </section>
+      }
       <mat-sidenav-container class="viewer__shell">
         <mat-sidenav
           #stepsListDrawer

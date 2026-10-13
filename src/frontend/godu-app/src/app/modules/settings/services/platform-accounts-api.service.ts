@@ -17,9 +17,9 @@ export class PlatformAccountsApiService {
     return this.http.get<LinkedPlatformAccount[]>(this.baseUrl);
   }
 
-  startConnect(provider: string): Observable<PlatformConnectStart> {
+  startConnect(provider: string, returnPath?: string): Observable<PlatformConnectStart> {
     return this.http.post<PlatformConnectStart>(
-      `${this.baseUrl}/${encodeURIComponent(provider)}/connect`,
+      `${this.baseUrl}/${encodeURIComponent(provider)}/connect${returnPath ? `?returnPath=${encodeURIComponent(returnPath)}` : ''}`,
       {},
     );
   }

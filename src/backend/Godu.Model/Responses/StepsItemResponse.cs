@@ -56,4 +56,8 @@ public sealed class StepsItemResponse
     public DateTime? PublishedUtc { get; init; }
 
     public string? PublicPath { get; init; }
+
+    public bool HasClaimableSample { get; init; }
+
+    public string? SampleClaimUrl { get; init; }
 }

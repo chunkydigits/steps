@@ -72,6 +72,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'sample/:token',
+    loadComponent: () =>
+      import('./modules/playback/pages/viewer-page/viewer-page.component').then(
+        (m) => m.ViewerPageComponent,
+      ),
+  },
+  {
     path: 'play/:id',
     loadComponent: () =>
       import('./modules/playback/pages/viewer-page/viewer-page.component').then(

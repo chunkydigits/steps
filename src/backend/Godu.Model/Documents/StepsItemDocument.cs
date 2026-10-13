@@ -6,7 +6,7 @@ public sealed class StepsItemDocument
 {
     public required string Id { get; init; }
 
-    public required string CreatedByUserId { get; init; }
+    public required string CreatedByUserId { get; set; }
 
     public string? LinkedPlatformAccountId { get; set; }
 
@@ -15,6 +15,15 @@ public sealed class StepsItemDocument
     public required string Status { get; set; }
 
     public string? Slug { get; set; }
+
+    /// <summary>Hash of the single-use token used for an admin creator sample.</summary>
+    public string? SampleClaimTokenHash { get; set; }
+
+    public DateTime? SampleClaimExpiresUtc { get; set; }
+
+    public string? ClaimedByUserId { get; set; }
+
+    public DateTime? ClaimedUtc { get; set; }
 
     public required string Title { get; set; }
 

@@ -12,6 +12,29 @@
       <p class="error">{{ view.error }}</p>
     } @else {
       <section class="panel">
+        <h2>Creator samples</h2>
+        <p class="panel__copy">Create an unlisted link that guides a creator through claiming a GODU.</p>
+        @if (view.steps.length === 0) {
+          <p class="empty">No GODUs yet.</p>
+        } @else {
+          <ul class="user-list">
+            @for (step of view.steps; track step.id) {
+              <li class="user-card">
+                <div class="user-card__body">
+                  <h3>{{ step.title }}</h3>
+                  <p class="user-card__id">{{ step.id }}</p>
+                  <p class="user-card__meta">{{ step.visibility }} · {{ step.createdByUserId }}</p>
+                </div>
+                <button mat-flat-button color="primary" type="button" (click)="createSampleLink(step)">
+                  Create sample link
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="panel">
         <h2>Users</h2>
         <p class="panel__copy">
           Admin can open this dashboard and analytics. Internal users are excluded from analytics

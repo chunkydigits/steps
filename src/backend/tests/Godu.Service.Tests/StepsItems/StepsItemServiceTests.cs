@@ -8,6 +8,8 @@ using Godu.Service.Identity;
 using Godu.Service.StepsItems;
 using Godu.Service.TikTok;
 using Moq;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Godu.Service.Tests.StepsItems;
 
@@ -18,6 +20,7 @@ public sealed class StepsItemServiceTests
     private readonly Mock<ITikTokVideoOwnershipVerifier> _ownership = new();
     private readonly Mock<ICreatorService> _creators = new();
     private readonly Mock<ICreatorEntitlementService> _entitlement = new();
+    private readonly Mock<IAdminAccessService> _admin = new();
     private readonly CurrentUser _currentUser = new();
     private readonly StepsItemService _sut;
 
@@ -57,8 +60,116 @@ public sealed class StepsItemServiceTests
             _currentUser,
             _ownership.Object,
             _creators.Object,
-            _entitlement.Object);
+            _entitlement.Object,
+            _admin.Object);
     }
+
+    [Fact]
+    public async Task CreateSampleLinkAsync_WhenAdmin_ThenCreatesExpiringUnlistedLink()
+    {
+        var item = SampleDocument("usr_owner", "published");
+        _admin.Setup(a => a.RequireAdminAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _repository.Setup(r => r.ListAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync([item]);
+        _repository.Setup(r => r.UpdateAsync(It.IsAny<StepsItemDocument>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((StepsItemDocument value, CancellationToken _) => value);
+
+        var result = await _sut.CreateSampleLinkAsync(item.Id);
+
+        result.Url.Should().StartWith("/sample/");
+        result.Url.Length.Should().BeGreaterThan("/sample/".Length + 40);
+        item.Visibility.Should().Be("unlisted");
+        item.SampleClaimTokenHash.Should().NotBeNullOrWhiteSpace();
+        item.SampleClaimTokenHash.Should().HaveLength(64);
+        item.SampleClaimExpiresUtc.Should().BeAfter(DateTime.UtcNow);
+    }
+
+    [Fact]
+    public async Task CreateSampleLinkAsync_WhenNotAdmin_ThenRejects()
+    {
+        _admin.Setup(a => a.RequireAdminAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new UnauthorizedAccessException("Admin access required."));
+
+        var act = () => _sut.CreateSampleLinkAsync("steps_1");
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        _repository.Verify(r => r.ListAllAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ClaimSampleAsync_WhenVerifiedAccountOwnsVideo_ThenTransfersOwnershipAndInvalidatesToken()
+    {
+        Authenticate("usr_creator");
+        var token = "sample-token";
+        var item = SampleDocument("usr_admin", "published");
+        item.SampleClaimTokenHash = TokenHash(token);
+        item.SampleClaimExpiresUtc = DateTime.UtcNow.AddDays(1);
+        var account = TikTokAccount(verified: true);
+        _repository.Setup(r => r.GetBySampleClaimTokenHashAsync(TokenHash(token), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(item);
+        _accounts.Setup(r => r.GetByIdAsync(account.Id, "usr_creator", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(account);
+        _accounts.Setup(r => r.ListByUserAsync("usr_creator", It.IsAny<CancellationToken>())).ReturnsAsync([account]);
+        _ownership.Setup(o => o.OwnsVideoAsync(account, item.Video.ExternalVideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _repository.Setup(r => r.TransferOwnershipAsync(item, "usr_creator", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((StepsItemDocument value, string userId, CancellationToken _) =>
+            {
+                value.CreatedByUserId = userId;
+                return value;
+            });
+
+        var result = await _sut.ClaimSampleAsync(
+            token,
+            new ClaimSampleRequest { LinkedPlatformAccountId = account.Id });
+
+        result.CreatedByUserId.Should().Be("usr_creator");
+        item.LinkedPlatformAccountId.Should().Be(account.Id);
+        item.Visibility.Should().Be("private");
+        _repository.Verify(r => r.TransferOwnershipAsync(item, "usr_creator", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ClaimSampleAsync_WhenTikTokDoesNotOwnVideo_ThenDoesNotTransfer()
+    {
+        Authenticate("usr_creator");
+        var token = "sample-token";
+        var item = SampleDocument("usr_admin", "published");
+        item.SampleClaimTokenHash = TokenHash(token);
+        item.SampleClaimExpiresUtc = DateTime.UtcNow.AddDays(1);
+        var account = TikTokAccount(verified: true);
+        _repository.Setup(r => r.GetBySampleClaimTokenHashAsync(TokenHash(token), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(item);
+        _accounts.Setup(r => r.GetByIdAsync(account.Id, "usr_creator", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(account);
+        _ownership.Setup(o => o.OwnsVideoAsync(account, item.Video.ExternalVideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var act = () => _sut.ClaimSampleAsync(token, new ClaimSampleRequest { LinkedPlatformAccountId = account.Id });
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*does not own*");
+        _repository.Verify(r => r.TransferOwnershipAsync(It.IsAny<StepsItemDocument>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetSampleAsync_WhenOriginalOwnerCannotPublishPublicly_ThenStillReturnsSample()
+    {
+        var token = "sample-token";
+        var item = SampleDocument("usr_owner", "published");
+        item.SampleClaimTokenHash = TokenHash(token);
+        item.SampleClaimExpiresUtc = DateTime.UtcNow.AddDays(1);
+        _entitlement.Setup(e => e.HasPublicEntitlementAsync("usr_owner", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        _repository.Setup(r => r.GetBySampleClaimTokenHashAsync(TokenHash(token), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(item);
+
+        var result = await _sut.GetSampleAsync(token);
+
+        result.Should().NotBeNull();
+        result!.Id.Should().Be(item.Id);
+    }
+
+    private static string TokenHash(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     [Fact]
     public async Task CreateMineAsync_WhenAuthenticated_ThenOwnsCreatedItem()

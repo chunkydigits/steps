@@ -34,6 +34,19 @@ export class PublicStepsApiService {
     );
   }
 
+  getSample(token: string): Observable<ApiStepsItem> {
+    return this.http.get<ApiStepsItem>(
+      `${environment.apiBaseUrl}/api/samples/${encodeURIComponent(token)}`,
+    );
+  }
+
+  claimSample(token: string, linkedPlatformAccountId: string): Observable<ApiStepsItem> {
+    return this.http.post<ApiStepsItem>(
+      `${environment.apiBaseUrl}/api/samples/${encodeURIComponent(token)}/claim`,
+      { linkedPlatformAccountId },
+    );
+  }
+
   private itemUrl(provider: string, username: string, slug: string): string {
     const alias = publicAlias(provider);
     return `${this.baseUrl}/${encodeURIComponent(alias)}/${encodeURIComponent(username)}/${encodeURIComponent(slug)}`;

@@ -34,6 +34,58 @@ public sealed class CosmosStepsItemRepository : IStepsItemRepository
         }
     }
 
+    public async Task<IReadOnlyList<StepsItemDocument>> ListAllAsync(CancellationToken cancellationToken = default)
+    {
+        const string sql = "SELECT * FROM c";
+        return await QueryListAsync(new QueryDefinition(sql), partitionKey: null, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<StepsItemDocument?> GetBySampleClaimTokenHashAsync(
+        string tokenHash,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT * FROM c
+            WHERE c.sampleClaimTokenHash = @tokenHash
+              AND (NOT IS_DEFINED(c.claimedByUserId) OR IS_NULL(c.claimedByUserId))
+              AND c.sampleClaimExpiresUtc > @now
+            """;
+        var query = new QueryDefinition(sql)
+            .WithParameter("@tokenHash", tokenHash)
+            .WithParameter("@now", DateTime.UtcNow);
+        using var iterator = _container.GetItemQueryIterator<StepsItemDocument>(query);
+        while (iterator.HasMoreResults)
+        {
+            var page = await iterator.ReadNextAsync(cancellationToken).ConfigureAwait(false);
+            var item = page.Resource.FirstOrDefault();
+            if (item is not null) return item;
+        }
+        return null;
+    }
+
+    public async Task<StepsItemDocument> TransferOwnershipAsync(
+        StepsItemDocument item,
+        string newUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var sourceUserId = item.CreatedByUserId;
+        item.CreatedByUserId = newUserId;
+        item.ClaimedByUserId = newUserId;
+        item.ClaimedUtc = DateTime.UtcNow;
+        item.SampleClaimTokenHash = null;
+        item.SampleClaimExpiresUtc = null;
+        item.UpdatedUtc = DateTime.UtcNow;
+        await _container.DeleteItemAsync<StepsItemDocument>(
+            item.Id,
+            new PartitionKey(sourceUserId),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var response = await _container.CreateItemAsync(
+            item,
+            new PartitionKey(newUserId),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return response.Resource;
+    }
+
     public async Task<IReadOnlyList<StepsItemDocument>> ListByUserAsync(
         string createdByUserId,
         bool includeArchived,

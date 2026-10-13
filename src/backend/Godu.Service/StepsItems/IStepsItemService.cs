@@ -50,4 +50,20 @@ public interface IStepsItemService
     Task<StepsItemResponse> UnpublishMineAsync(
         string id,
         CancellationToken cancellationToken = default);
+
+    Task<SampleLinkResponse> CreateSampleLinkAsync(
+        string id,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<StepsItemResponse>> ListAllForAdminAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<StepsItemResponse?> GetSampleAsync(
+        string token,
+        CancellationToken cancellationToken = default);
+
+    Task<StepsItemResponse> ClaimSampleAsync(
+        string token,
+        ClaimSampleRequest request,
+        CancellationToken cancellationToken = default);
 }

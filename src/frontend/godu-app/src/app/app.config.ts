@@ -8,6 +8,7 @@ import { authHttpInterceptorFn, provideAuth0 } from '@auth0/auth0-angular';
 import { routes } from './app.routes';
 import { isTikTokOAuthCallback } from './core/auth/tiktok-oauth-callback';
 import { environment } from '../environments/environment';
+import { authAllowedList } from './core/auth/auth-allowed-list';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -35,20 +36,7 @@ export const appConfig: ApplicationConfig = {
       useRefreshTokens: true,
       useRefreshTokensFallback: true,
       httpInterceptor: {
-        allowedList: [
-          {
-            uri: `${environment.apiBaseUrl}/api/public/*`,
-            allowAnonymous: true,
-          },
-          {
-            uri: `${environment.apiBaseUrl}/api/analytics/*`,
-            allowAnonymous: true,
-          },
-          `${environment.apiBaseUrl}/api/me`,
-          `${environment.apiBaseUrl}/api/me/*`,
-          `${environment.apiBaseUrl}/api/creator/*`,
-          `${environment.apiBaseUrl}/api/admin/*`,
-        ],
+        allowedList: authAllowedList(environment.apiBaseUrl),
       },
     }),
   ],
